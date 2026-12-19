@@ -1,0 +1,15 @@
+# Данные приложения: база, резервные копии, фото, журнал — НЕ отправлять в интернет
+data/
+*.db
+*.db-shm
+*.db-wal
+*.log
+*.pid
+
+# Настройки сервера с секретами (шаблон taraq.env.example — можно)
+taraq.env
+.env
+
+# Служебное
+node_modules/
+.claude/settings.local.json

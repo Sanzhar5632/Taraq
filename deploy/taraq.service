@@ -1,0 +1,23 @@
+# Автозапуск Taraq на сервере (systemd). Если приложение упадёт — поднимется само через 3 секунды.
+[Unit]
+Description=Taraq — запись к парикмахерам
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=taraq
+WorkingDirectory=/opt/taraq
+ExecStart=/usr/bin/node server/index.js
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+# Защита: приложение может писать только в свою папку data.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/taraq/data
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

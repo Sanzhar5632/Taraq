@@ -1,0 +1,10 @@
+# Caddy — «входная дверь» сайта: сам получает и продлевает сертификат HTTPS (замок в браузере)
+# и передаёт посетителей приложению Taraq. install.sh подставляет ваш домен вместо taraq.kz.
+taraq.kz, www.taraq.kz {
+	encode zstd gzip
+	# Фото до 4 МБ.
+	request_body {
+		max_size 5MB
+	}
+	reverse_proxy 127.0.0.1:3000
+}

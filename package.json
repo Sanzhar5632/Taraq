@@ -1,0 +1,15 @@
+{
+  "name": "barber-booking",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Запись к парикмахерам: клиенты, мастера, салоны и суперадмин",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "seed-demo": "node server/seed-demo.js",
+    "test": "node --test tests/"
+  }
+}
