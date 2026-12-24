@@ -85,8 +85,8 @@ export function createApp({ dbFile = config.dbFile, googleVerify } = {}) {
       res.writeHead(405).end();
       return;
     }
-    if (p.startsWith('/uploads/')) return serveStatic(res, uploadsDir, p.slice('/uploads/'.length));
-    return serveStatic(res, config.publicDir, p === '/' ? 'index.html' : p.slice(1));
+    if (p.startsWith('/uploads/')) return serveStatic(res, uploadsDir, p.slice('/uploads/'.length), req);
+    return serveStatic(res, config.publicDir, p === '/' ? 'index.html' : p.slice(1), req);
   });
 
   return {
