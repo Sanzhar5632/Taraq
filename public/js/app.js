@@ -93,8 +93,9 @@ function renderHeader() {
   const el = document.getElementById('header');
   el.replaceChildren(
     h('div', { class: 'header-inner' },
-      h('a', { class: 'brand', href: '#/' }, h('img', { src: '/icon.svg', alt: '' }), t('app.name')),
+      h('a', { class: 'brand', href: '#/' }, h('img', { src: '/icon.svg', alt: '' }), h('span', { class: 'brand-text' }, t('app.name'))),
       h('span', { class: 'header-spacer' }),
+      themeButton(),
       h('div', { class: 'lang-switch' },
         LANGS.map((l) =>
           h('button', {
@@ -110,6 +111,19 @@ function renderHeader() {
   );
   document.documentElement.lang = getLang();
   document.title = t('app.name');
+}
+
+// Кнопка «белый / чёрный фон»: солнце — включить светлый, луна — вернуть тёмный.
+function themeButton() {
+  const light = window.taraqTheme?.get() === 'light';
+  const label = t(light ? 'theme.dark' : 'theme.light');
+  return h('button', {
+    class: 'theme-btn', type: 'button', title: label, 'aria-label': label,
+    onclick: () => {
+      window.taraqTheme?.set(light ? 'dark' : 'light');
+      renderHeader();
+    },
+  }, icon(light ? 'moon' : 'sun'));
 }
 
 function renderTabbar(path) {
