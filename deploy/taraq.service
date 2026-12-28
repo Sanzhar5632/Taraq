@@ -8,10 +8,13 @@ Wants=network-online.target
 Type=simple
 User=taraq
 WorkingDirectory=/opt/taraq
-ExecStart=/usr/bin/node server/index.js
+# gunicorn — надёжный сервер для Django. Один процесс с несколькими потоками: база SQLite и фоновые задачи в одном месте.
+ExecStart=/opt/taraq/venv/bin/gunicorn taraq.wsgi --bind 127.0.0.1:3000 --workers 1 --threads 8 --timeout 60 --access-logfile -
 Restart=always
 RestartSec=3
-Environment=NODE_ENV=production
+Environment=TARAQ_BACKGROUND=1
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONUTF8=1
 # Защита: приложение может писать только в свою папку data.
 NoNewPrivileges=true
 ProtectSystem=strict

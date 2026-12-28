@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Установка или обновление Taraq на сервере Ubuntu 22.04 / 24.04.
+# Установка или обновление Taraq на сервере Ubuntu 24.04.
 #
 #   sudo bash deploy/install.sh taraq.kz
 #
 # Запускать из распакованной папки «Taraq-server-...» (её делает «Подготовить перенос на сервер.vbs»).
-# Первый раз: ставит Node.js, Caddy (HTTPS), создаёт пользователя taraq, копирует приложение и базу,
+# Первый раз: ставит Python и Django, Caddy (HTTPS), создаёт пользователя taraq, копирует приложение и базу,
 #             включает автозапуск и брандмауэр.
 # Повторно (обновление): заменяет только код. База и фото на сервере НЕ трогаются.
 set -euo pipefail
@@ -23,21 +23,13 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"
 APP=/opt/taraq
 echo "== Taraq: установка для $DOMAIN из $SRC"
 
-# ---------- 1. Node.js (нужна версия 22.13 или новее: в ней есть встроенная база SQLite) ----------
-need_node=1
-if command -v node >/dev/null; then
-  v="$(node -p 'process.versions.node')"
-  major="${v%%.*}"; rest="${v#*.}"; minor="${rest%%.*}"
-  if (( major > 22 || (major == 22 && minor >= 13) )); then need_node=0; fi
-fi
-if (( need_node )); then
-  echo "== Ставлю Node.js 24"
-  apt-get update
-  apt-get install -y ca-certificates curl gnupg
-  curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
-  apt-get install -y nodejs
-fi
-node -e "require('node:sqlite')" || { echo "В этой версии Node.js нет node:sqlite" >&2; exit 1; }
+# ---------- 1. Python (нужна версия 3.12 или новее — для Django 6) ----------
+apt-get update
+apt-get install -y python3 python3-venv curl
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' || {
+  echo "Нужен Python 3.12 или новее (есть в Ubuntu 24.04)." >&2
+  exit 1
+}
 
 # ---------- 2. Caddy (получает сертификат HTTPS сам) ----------
 if ! command -v caddy >/dev/null; then
@@ -53,18 +45,19 @@ fi
 id taraq >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin taraq
 mkdir -p "$APP/data"
 
-# Код: заменяем целиком (server, public, deploy и файлы рядом). Папку data не трогаем.
-for d in server public deploy; do
+# Код: заменяем целиком (booking, taraq, public, deploy и файлы рядом). Папку data не трогаем.
+rm -rf "${APP:?}/server" "${APP:?}/package.json"  # остатки старой версии на Node.js, если были
+for d in booking taraq public deploy; do
   rm -rf "${APP:?}/$d"
   cp -r "$SRC/$d" "$APP/$d"
 done
-cp "$SRC/package.json" "$APP/"
+cp "$SRC/manage.py" "$SRC/requirements.txt" "$APP/"
 [[ -f "$SRC/taraq.env.example" ]] && cp "$SRC/taraq.env.example" "$APP/"
 
 # База и фото: только при первой установке (если на сервере базы ещё нет).
-if [[ ! -f "$APP/data/app.db" && -f "$SRC/data/app.db" ]]; then
+if [[ ! -f "$APP/data/taraq.db" && -f "$SRC/data/taraq.db" ]]; then
   echo "== Переношу базу и фото с компьютера"
-  cp "$SRC/data/app.db" "$APP/data/app.db"
+  cp "$SRC/data/taraq.db" "$APP/data/taraq.db"
   if [[ -d "$SRC/data/uploads" ]]; then cp -r "$SRC/data/uploads" "$APP/data/"; fi
 fi
 
@@ -74,6 +67,14 @@ if [[ ! -f "$APP/taraq.env" ]]; then
 fi
 chown -R taraq:taraq "$APP"
 chmod 600 "$APP/taraq.env"
+
+# Django и gunicorn — в отдельной папке venv, системный Python не трогаем.
+echo "== Ставлю Django"
+[[ -x "$APP/venv/bin/python" ]] || sudo -u taraq python3 -m venv "$APP/venv"
+sudo -u taraq "$APP/venv/bin/pip" install --quiet --upgrade pip
+sudo -u taraq "$APP/venv/bin/pip" install --quiet -r "$APP/requirements.txt" gunicorn
+# Новые таблицы и столбцы после обновления.
+(cd "$APP" && sudo -u taraq "$APP/venv/bin/python" manage.py migrate --noinput)
 
 # ---------- 4. Автозапуск ----------
 cp "$APP/deploy/taraq.service" /etc/systemd/system/taraq.service
